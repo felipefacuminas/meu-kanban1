@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quadro Kanban - Pipeline de Membros</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b; }
+    
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+    h1 { margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; }
+    
+    .actions-flex { display: flex; gap: 10px; align-items: center; }
+
+    .btn-primary {
+      background-color: #2563eb; color: white; border: none; padding: 10px 18px;
+      border-radius: 20px; font-weight: 600; cursor: pointer; font-size: 13px;
+      box-shadow: 0 2px 4px rgba(37,99,235,0.2); transition: all 0.2s;
+    }
+    .btn-primary:hover { background-color: #1d4ed8; }
+
+    .btn-success {
+      background-color: #10b981; color: white; border: none; padding: 10px 18px;
+      border-radius: 20px; font-weight: 600; cursor: pointer; font-size: 13px;
+      box-shadow: 0 2px 4px rgba(16,185,129,0.2); transition: all 0.2s;
+    }
+    .btn-success:hover { background-color: #059669; }
+
+    .filters {
+      display: flex; gap: 16px; margin-bottom: 24px; background: #ffffff;
+      padding: 16px; border-radius: 16px; border: 1px solid #e2e8f0; flex-wrap: wrap; align-items: flex-end;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 6px; }
+    .filter-group label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; }
+    .filter-group select, .filter-group input { padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 10px; min-width: 170px; outline: none; background: #f8fafc; font-size: 13px; }
+
+    .kanban-board { display: flex; gap: 20px; overflow-x: auto; padding-bottom: 16px; align-items: flex-start; }
+    .kanban-column {
+      background: #f1f5f9; border-radius: 20px; width: 310px; min-width: 310px;
+      max-height: 82vh; display: flex; flex-direction: column; padding: 8px; border: 1px solid #e2e8f0;
+    }
+    
+    .column-header {
+      padding: 12px 18px; font-weight: 700; font-size: 15px; color: white;
+      border-radius: 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; background-color: #64748b;
+    }
+
+    .column-header[data-stage="Abordagem"] { background-color: #2563eb; }
+    .column-header[data-stage="Pago"] { background-color: #10b981; }
+    .column-header[data-stage="Chamar futuro"] { background-color: #f59e0b; }
+    .column-header[data-stage="Aguardando PG"] { background-color: #f97316; }
+    .column-header[data-stage="Vai pagar dia"] { background-color: #06b6d4; }
+    .column-header[data-stage="Desistiu"] { background-color: #64748b; }
+    .column-header[data-stage="Bloqueou"] { background-color: #ef4444; }
+
+    .column-count { background: rgba(255, 255, 255, 0.25); color: white; border-radius: 12px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+    .cards-container { padding: 4px; overflow-y: auto; flex-grow: 1; min-height: 120px; }
+    
+    .kanban-card {
+      background: #ffffff; border-radius: 16px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03); cursor: grab; border: 1px solid #edf2f7; transition: transform 0.15s, box-shadow 0.15s;
+      position: relative;
+    }
+    .kanban-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .kanban-card:active { cursor: grabbing; opacity: 0.6; }
+    
+    .card-header-flex { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .card-user-info { display: flex; align-items: center; gap: 10px; }
+    
+    .card-actions { display: flex; gap: 4px; }
+    .btn-card-action {
+      background: none; border: none; cursor: pointer; font-size: 14px; padding: 4px; border-radius: 6px; transition: background 0.2s;
+    }
+    .btn-edit { color: #3b82f6; }
+    .btn-edit:hover { background-color: #dbeafe; }
+    .btn-delete { color: #ef4444; }
+    .btn-delete:hover { background-color: #fee2e2; }
+
+    .avatar {
+      width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0;
+    }
+    
+    .avatar[data-stage="Abordagem"], .card-badge[data-stage="Abordagem"] { background-color: #dbeafe; color: #1d4ed8; }
+    .avatar[data-stage="Pago"], .card-badge[data-stage="Pago"] { background-color: #d1fae5; color: #047857; }
+    .avatar[data-stage="Chamar futuro"], .card-badge[data-stage="Chamar futuro"] { background-color: #fef3c7; color: #b45309; }
+    .avatar[data-stage="Aguardando PG"], .card-badge[data-stage="Aguardando PG"] { background-color: #ffedd5; color: #c2410c; }
+    .avatar[data-stage="Vai pagar dia"], .card-badge[data-stage="Vai pagar dia"] { background-color: #cffafe; color: #0e7490; }
+    .avatar[data-stage="Desistiu"], .card-badge[data-stage="Desistiu"] { background-color: #f1f5f9; color: #475569; }
+    .avatar[data-stage="Bloqueou"], .card-badge[data-stage="Bloqueou"] { background-color: #ffe4e6; color: #be123c; }
+
+    .card-title { font-weight: 700; color: #0f172a; font-size: 14px; line-height: 1.2; }
+    .card-info { font-size: 12px; color: #64748b; margin-top: 4px; display: flex; align-items: center; gap: 4px; }
+    
+    .card-footer-flex { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+    .card-badge { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 12px; }
+
+    .status-icon { font-size: 14px; }
+    .drag-over { background: #e2e8f0; border-radius: 12px; }
+
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px);
+      justify-content: center; align-items: center; z-index: 1000;
+    }
+    .modal-content { background: white; padding: 28px; border-radius: 20px; width: 100%; max-width: 420px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+    .modal-content h3 { margin-top: 0; margin-bottom: 20px; color: #0f172a; font-size: 18px; }
+    .form-group { margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 12px; font-weight: 600; color: #475569; }
+    .form-group input, .form-group select, .form-group textarea { padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; outline: none; font-size: 13px; }
+    .form-group textarea { resize: vertical; min-height: 60px; font-family: inherit; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .btn-secondary { background: #f1f5f9; border: none; padding: 10px 16px; border-radius: 12px; cursor: pointer; color: #475569; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <h1>Pipeline de Membros - Quadro Kanban</h1>
+    <div class="actions-flex">
+      <button class="btn-success" onclick="openNewMonthModal()">📅 + Novo Mês</button>
+      <button class="btn-primary" onclick="openModal()">+ Novo Cliente</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <div class="filter-group"><label for="searchQuery">🔍 Pesquisar Cliente:</label><input type="text" id="searchQuery" placeholder="Nome ou telefone..." oninput="applyFilters()" /></div>
+    <div class="filter-group"><label for="filterDate">📅 Filtrar por Data:</label><input type="date" id="filterDate" onchange="applyFilters()" /></div>
+    <div class="filter-group"><label for="filterSheet">Mês / Aba da Planilha:</label><select id="filterSheet" onchange="switchSheet()"></select></div>
+    <div class="filter-group"><label for="filterStage">Filtrar por Etapa:</label><select id="filterStage" onchange="applyFilters()"><option value="ALL">Todas as Etapas</option></select></div>
+    <div class="filter-group"><label for="filterAcomp">Filtrar por Acompanhamento:</label><select id="filterAcomp" onchange="applyFilters()"><option value="ALL">Todos os Acompanhamentos</option></select></div>
+  </div>
+
+  <div class="kanban-board" id="kanbanBoard"><p>Carregando pipeline...</p></div>
+
+  <div class="modal-overlay" id="clientModal">
+    <div class="modal-content">
+      <h3>Adicionar Novo Cliente</h3>
+      <form id="newClientForm" onsubmit="handleFormSubmit(event)">
+        <div class="form-group"><label>Nome:*</label><input type="text" id="addNome" required /></div>
+        <div class="form-group"><label>Telefone:</label><input type="text" id="addTelefone" placeholder="55..." /></div>
+        <div class="form-group"><label>Plataforma / Origem:</label><select id="addPlataforma"><option value="WhatsApp">WhatsApp</option><option value="Instagram">Instagram</option><option value="Facebook">Facebook</option><option value="Indicação">Indicação</option><option value="CRM">CRM</option></select></div>
+        <div class="form-group"><label>Etapa / Situação:*</label><select id="addSituacao" required><option value="Abordagem">Abordagem</option><option value="Chamar futuro">Chamar futuro</option><option value="Aguardando PG">Aguardando PG</option><option value="Vai pagar dia">Vai pagar dia</option><option value="Pago">Pago</option><option value="Desistiu">Desistiu</option><option value="Bloqueou">Bloqueou</option></select></div>
+        <div class="form-group"><label>Observação / Acompanhamento:</label><textarea id="addNotificacao" placeholder="Ex: Chamar semana que vem"></textarea></div>
+        <div class="modal-actions"><button type="button" class="btn-secondary" onclick="closeModal()">Cancelar</button><button type="submit" class="btn-primary" id="saveBtn">Salvar</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="editModal">
+    <div class="modal-content">
+      <h3>✏️ Editar Ficha do Cliente</h3>
+      <form id="editClientForm" onsubmit="handleEditFormSubmit(event)">
+        <input type="hidden" id="editRowIndex" />
+        <div class="form-group"><label>Nome:*</label><input type="text" id="editNome" required /></div>
+        <div class="form-group"><label>Telefone:</label><input type="text" id="editTelefone" /></div>
+        <div class="form-group"><label>Plataforma / Origem:</label><select id="editPlataforma"><option value="WhatsApp">WhatsApp</option><option value="Instagram">Instagram</option><option value="Facebook">Facebook</option><option value="Indicação">Indicação</option><option value="CRM">CRM</option></select></div>
+        <div class="form-group"><label>Etapa / Situação:*</label><select id="editSituacao" required><option value="Abordagem">Abordagem</option><option value="Chamar futuro">Chamar futuro</option><option value="Aguardando PG">Aguardando PG</option><option value="Vai pagar dia">Vai pagar dia</option><option value="Pago">Pago</option><option value="Desistiu">Desistiu</option><option value="Bloqueou">Bloqueou</option></select></div>
+        <div class="form-group"><label>Observação / Acompanhamento:</label><textarea id="editNotificacao" placeholder="Escreva aqui a observação..."></textarea></div>
+        <div class="modal-actions"><button type="button" class="btn-secondary" onclick="closeEditModal()">Cancelar</button><button type="submit" class="btn-primary" id="editSaveBtn">Salvar Alterações</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="monthModal">
+    <div class="modal-content">
+      <h3>Criar Aba para Novo Mês</h3>
+      <div class="form-group"><label>Nome do Mês / Aba:*</label><input type="text" id="newMonthName" placeholder="Ex: Setembro" required /></div>
+      <div class="modal-actions"><button type="button" class="btn-secondary" onclick="closeMonthModal()">Cancelar</button><button type="button" class="btn-success" id="createMonthBtn" onclick="createNewMonth()">Criar Aba</button></div>
+    </div>
+  </div>
+
+  <script>
+    // COLE AQUI A SUA URL DO WEB APP PUBLICADO DO GOOGLE APPS SCRIPT (que termina em /exec)
+    const API_URL = "COLE_AQUI_A_SUA_URL_DO_WEB_APP";
+
+    let allData = [];
+    let currentSheetName = "";
+
+    window.onload = function() { loadSheets(); };
+
+    async function fetchAPI(params = {}, method = "GET", body = null) {
+      const url = new URL(API_URL);
+      Object.keys(params).forEach(key => url.searchParams.append(key, params[key]));
+      
+      const options = { method };
+      if (body) {
+        options.body = JSON.stringify(body);
+      }
+
+      const response = await fetch(url, options);
+      return await response.json();
+    }
+
+    async function loadSheets() {
+      // Como lista padrão de abas
+      const sheets = ["Agosto", "Setembro", "Outubro"];
+      const select = document.getElementById('filterSheet');
+      select.innerHTML = '';
+      sheets.forEach((s) => { select.innerHTML += `<option value="${s}">${s}</option>`; });
+      currentSheetName = sheets[0];
+      select.value = currentSheetName;
+      loadData();
+    }
+
+    function switchSheet() {
+      currentSheetName = document.getElementById('filterSheet').value;
+      loadData();
+    }
+
+    async function loadData() {
+      document.getElementById('kanbanBoard').innerHTML = '<p>Carregando dados do mês selecionado...</p>';
+      const data = await fetchAPI({ api: "true", sheet: currentSheetName });
+      renderBoard(data);
+    }
+
+    function renderBoard(data) {
+      allData = data;
+      populateFilterOptions();
+      applyFilters();
+    }
+
+    function populateFilterOptions() {
+      const stages = [...new Set(allData.map(item => item.situacao))];
+      const acomps = [...new Set(allData.map(item => item.notificacao))];
+      const stageSelect = document.getElementById('filterStage');
+      const currentStage = stageSelect.value;
+      stageSelect.innerHTML = '<option value="ALL">Todas as Etapas</option>';
+      stages.forEach(s => stageSelect.innerHTML += `<option value="${s}">${s}</option>`);
+      stageSelect.value = currentStage || "ALL";
+
+      const acompSelect = document.getElementById('filterAcomp');
+      const currentAcomp = acompSelect.value;
+      acompSelect.innerHTML = '<option value="ALL">Todos os Acompanhamentos</option>';
+      acomps.forEach(a => acompSelect.innerHTML += `<option value="${a}">${a}</option>`);
+      acompSelect.value = currentAcomp || "ALL";
+    }
+
+    function applyFilters() {
+      const query = document.getElementById('searchQuery').value.toLowerCase().trim();
+      const selectedDate = document.getElementById('filterDate').value;
+      const selectedStage = document.getElementById('filterStage').value;
+      const selectedAcomp = document.getElementById('filterAcomp').value;
+      
+      let formattedSelectedDate = "";
+      if (selectedDate) {
+        const parts = selectedDate.split("-");
+        formattedSelectedDate = `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      const filteredData = allData.filter(item => {
+        const matchQuery = !query || item.nome.toLowerCase().includes(query) || item.telefone.includes(query);
+        const matchStage = selectedStage === 'ALL' || item.situacao === selectedStage;
+        const matchAcomp = selectedAcomp === 'ALL' || item.notificacao === selectedAcomp;
+        const matchDate = !formattedSelectedDate || (item.data && item.data.includes(formattedSelectedDate));
+
+        return matchQuery && matchStage && matchAcomp && matchDate;
+      });
+
+      buildKanban(filteredData);
+    }
+
+    function getInitials(name) {
+      if (!name) return "??";
+      const parts = name.trim().split(" ");
+      if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function getPlatformIcon(plat) {
+      const p = String(plat).toLowerCase();
+      if (p.includes("whatsapp")) return "🟢 WhatsApp";
+      if (p.includes("instagram")) return "🟣 Instagram";
+      if (p.includes("facebook")) return "🔵 Facebook";
+      if (p.includes("crm")) return "⚙️ CRM";
+      if (p.includes("indicação") || p.includes("indicacao")) return "👤 Indicação";
+      return "📱 " + plat;
+    }
+
+    function getStatusIcon(stage) {
+      if (stage === "Pago") return "✔️";
+      if (stage === "Bloqueou") return "🚫";
+      return "🕒";
+    }
+
+    function buildKanban(data) {
+      const board = document.getElementById('kanbanBoard');
+      board.innerHTML = '';
+      
+      const stages = [...new Set(allData.map(item => item.situacao))];
+      if (stages.length === 0) {
+        board.innerHTML = '<p style="padding: 20px;">Nenhum cliente cadastrado neste mês ainda.</p>';
+        return;
+      }
+
+      stages.forEach(stage => {
+        const stageCards = data.filter(d => d.situacao === stage);
+        const col = document.createElement('div');
+        col.className = 'kanban-column';
+        col.dataset.stage = stage;
+        
+        col.innerHTML = `
+          <div class="column-header" data-stage="${stage}">
+            <span>${stage}</span>
+            <span class="column-count">${stageCards.length}</span>
+          </div>
+          <div class="cards-container"></div>
+        `;
+        
+        const container = col.querySelector('.cards-container');
+        container.addEventListener('dragover', e => { e.preventDefault(); container.classList.add('drag-over'); });
+        container.addEventListener('dragleave', () => container.classList.remove('drag-over'));
+        container.addEventListener('drop', handleDrop);
+        
+        stageCards.forEach(card => {
+          const cardEl = document.createElement('div');
+          cardEl.className = 'kanban-card';
+          cardEl.draggable = true;
+          cardEl.dataset.rowIndex = card.rowIndex;
+          
+          const initials = getInitials(card.nome);
+          const platIcon = getPlatformIcon(card.plataforma);
+          const statusIcon = getStatusIcon(card.situacao);
+
+          cardEl.innerHTML = `
+            <div class="card-header-flex">
+              <div class="card-user-info">
+                <div class="avatar" data-stage="${card.situacao}">${initials}</div>
+                <div class="card-title">${card.nome}</div>
+              </div>
+              <div class="card-actions">
+                <button class="btn-card-action btn-edit" title="Editar Ficha / Observação" onclick="openEditModal(${card.rowIndex})">✏️</button>
+                <button class="btn-card-action btn-delete" title="Excluir Cliente" onclick="deleteClient(${card.rowIndex}, '${card.nome}')">🗑️</button>
+              </div>
+            </div>
+            <div class="card-info"><strong>Criado em:</strong> 📅 ${card.data || 'Sem data'}</div>
+            <div class="card-info"><strong>Origem:</strong> ${platIcon}</div>
+            <div class="card-info"><strong>Obs:</strong> ${card.notificacao}</div>
+            <div class="card-footer-flex">
+              <span class="card-badge" data-stage="${card.situacao}">${card.situacao}</span>
+              <span class="status-icon">${statusIcon}</span>
+            </div>
+          `;
+          cardEl.addEventListener('dragstart', function(e) { window.draggedCard = this; e.dataTransfer.setData('text/plain', this.dataset.rowIndex); });
+          container.appendChild(cardEl);
+        });
+        
+        board.appendChild(col);
+      });
+    }
+
+    async function handleDrop(e) {
+      e.preventDefault();
+      this.classList.remove('drag-over');
+      const rowIndex = e.dataTransfer.getData('text/plain');
+      const targetColumn = this.closest('.kanban-column');
+      const newStage = targetColumn.dataset.stage;
+      
+      if (window.draggedCard && newStage) {
+        this.appendChild(window.draggedCard);
+        const item = allData.find(d => d.rowIndex == rowIndex);
+        if (item) {
+          item.situacao = newStage;
+          window.draggedCard.querySelector('.card-badge').innerText = newStage;
+          window.draggedCard.querySelector('.card-badge').dataset.stage = newStage;
+          window.draggedCard.querySelector('.avatar').dataset.stage = newStage;
+          window.draggedCard.querySelector('.status-icon').innerText = getStatusIcon(newStage);
+        }
+        await fetchAPI({}, "POST", { action: "updateStage", sheetName: currentSheetName, rowIndex: Number(rowIndex), newStage });
+      }
+    }
+
+    function openEditModal(rowIndex) {
+      const item = allData.find(d => d.rowIndex == rowIndex);
+      if (!item) return;
+
+      document.getElementById('editRowIndex').value = item.rowIndex;
+      document.getElementById('editNome').value = item.nome;
+      document.getElementById('editTelefone').value = item.telefone;
+      document.getElementById('editPlataforma').value = item.plataforma;
+      document.getElementById('editSituacao').value = item.situacao;
+      document.getElementById('editNotificacao').value = item.notificacao === 'Sem acompanhamento' ? '' : item.notificacao;
+
+      document.getElementById('editModal').style.display = 'flex';
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').style.display = 'none';
+      document.getElementById('editClientForm').reset();
+    }
+
+    async function handleEditFormSubmit(e) {
+      e.preventDefault();
+      const editSaveBtn = document.getElementById('editSaveBtn');
+      editSaveBtn.innerText = 'Salvando...';
+      editSaveBtn.disabled = true;
+
+      const updatedClient = {
+        rowIndex: Number(document.getElementById('editRowIndex').value),
+        nome: document.getElementById('editNome').value,
+        telefone: document.getElementById('editTelefone').value,
+        plataforma: document.getElementById('editPlataforma').value,
+        situacao: document.getElementById('editSituacao').value,
+        notificacao: document.getElementById('editNotificacao').value
+      };
+
+      await fetchAPI({}, "POST", { action: "updateClient", sheetName: currentSheetName, client: updatedClient });
+      editSaveBtn.innerText = 'Salvar Alterações';
+      editSaveBtn.disabled = false;
+      closeEditModal();
+      loadData();
+    }
+
+    async function deleteClient(rowIndex, name) {
+      if (confirm(`Deseja realmente excluir o cliente "${name}" da planilha?`)) {
+        await fetchAPI({}, "POST", { action: "deleteClient", sheetName: currentSheetName, rowIndex });
+        loadData();
+      }
+    }
+
+    function openModal() { document.getElementById('clientModal').style.display = 'flex'; }
+    function closeModal() { document.getElementById('clientModal').style.display = 'none'; document.getElementById('newClientForm').reset(); }
+
+    function openNewMonthModal() { document.getElementById('monthModal').style.display = 'flex'; }
+    function closeMonthModal() { document.getElementById('monthModal').style.display = 'none'; document.getElementById('newMonthName').value = ''; }
+
+    async function createNewMonth() {
+      const monthName = document.getElementById('newMonthName').value.trim();
+      if (!monthName) return alert('Por favor, digite o nome do mês.');
+
+      const btn = document.getElementById('createMonthBtn');
+      btn.innerText = 'Criando...';
+      btn.disabled = true;
+
+      await fetchAPI({}, "POST", { action: "createMonth", monthName });
+      btn.innerText = 'Criar Aba';
+      btn.disabled = false;
+      closeMonthModal();
+      loadSheets();
+    }
+
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+      const saveBtn = document.getElementById('saveBtn');
+      saveBtn.innerText = 'Salvando...';
+      saveBtn.disabled = true;
+
+      const newClient = {
+        nome: document.getElementById('addNome').value,
+        telefone: document.getElementById('addTelefone').value,
+        plataforma: document.getElementById('addPlataforma').value,
+        situacao: document.getElementById('addSituacao').value,
+        notificacao: document.getElementById('addNotificacao').value
+      };
+
+      await fetchAPI({}, "POST", { action: "addClient", sheetName: currentSheetName, client: newClient });
+      saveBtn.innerText = 'Salvar';
+      saveBtn.disabled = false;
+      closeModal();
+      loadData();
+    }
+  </script>
+</body>
+</html>
