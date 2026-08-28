@@ -171,7 +171,7 @@
   </div>
 
   <script>
-    // COLE AQUI A SUA URL DO WEB APP PUBLICADO DO GOOGLE APPS SCRIPT (que termina em /exec)
+    // IMPORTANTE: Substitua com a URL exata do seu Google Apps Script (que termina em /exec)
     const API_URL = "COLE_AQUI_A_SUA_URL_DO_WEB_APP";
 
     let allData = [];
@@ -193,14 +193,27 @@
     }
 
     async function loadSheets() {
-      // Como lista padrão de abas
-      const sheets = ["Agosto", "Setembro", "Outubro"];
-      const select = document.getElementById('filterSheet');
-      select.innerHTML = '';
-      sheets.forEach((s) => { select.innerHTML += `<option value="${s}">${s}</option>`; });
-      currentSheetName = sheets[0];
-      select.value = currentSheetName;
-      loadData();
+      try {
+        const sheets = await fetchAPI({ api: "true", action: "getSheets" });
+        const select = document.getElementById('filterSheet');
+        select.innerHTML = '';
+        
+        if (sheets && sheets.length > 0) {
+          sheets.forEach((s) => { 
+            select.innerHTML += `<option value="${s}">${s}</option>`; 
+          });
+          currentSheetName = sheets[0];
+          select.value = currentSheetName;
+          loadData();
+        } else {
+          select.innerHTML = '<option value="Agosto">Agosto</option>';
+          currentSheetName = "Agosto";
+          loadData();
+        }
+      } catch (err) {
+        console.error("Erro ao carregar abas:", err);
+        document.getElementById('kanbanBoard').innerHTML = '<p style="padding: 20px; color: red;">Erro ao carregar a planilha. Verifique a URL da API.</p>';
+      }
     }
 
     function switchSheet() {
